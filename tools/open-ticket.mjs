@@ -31,6 +31,12 @@ if (kind === 'render') {
   if (!count(t.machines, 20)) reject('machine count');
   if (!['4k', 'native'].includes(t.resolution)) reject('resolution');
   if (!['draft', 'standard', 'high', undefined].includes(t.quality)) reject('quality');
+} else if (kind === 'voice') {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(t.repo ?? '') || !/^[\w-]+$/.test(t.episode ?? '')) reject('repo or episode');
+  t.ref ??= 'main';
+  if (!/^[\w][\w./-]*$/.test(t.ref)) reject('ref');
+  if (t.first !== undefined && !count(t.first, 200)) reject('line count');
+  if (!/^-----BEGIN PUBLIC KEY-----/.test(t.replyKey ?? '')) reject('reply key');
 } else {
   if (!count(t.renderRun, Number.MAX_SAFE_INTEGER)) reject('render run');
   if (!t.test === !t.uploadUrl) reject('needs either an upload link or test mode');
