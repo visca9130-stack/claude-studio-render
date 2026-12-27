@@ -41,10 +41,22 @@ jobs:
           if [ "$(jq -r '.test // false' "$RUNNER_TEMP/ticket.json")" = true ]; then
             echo "test: joined and checked, nothing sent"
             if [ "$(jq -r '.debug // false' "$RUNNER_TEMP/ticket.json")" = true ]; then cat "$RUNNER_TEMP/facts.json"; fi
+          elif jq -e .replyKey "$RUNNER_TEMP/ticket.json" >/dev/null; then
+            bash tools/quiet.sh ffmpeg -y -i "$RUNNER_TEMP/final.mp4" -vf scale=1080:-2:flags=lanczos -c:v libx264 -crf 23 -preset medium -c:a aac -b:a 192k -movflags +faststart "$RUNNER_TEMP/preview.mp4"
+            mkdir "$RUNNER_TEMP/reply"
+            for f in final preview; do node tools/lock-reply.mjs "$RUNNER_TEMP/$f.mp4" "$RUNNER_TEMP/reply/$f.locked"; done
+            echo "locked for the owner"
           else
             bash tools/quiet.sh node tools/upload.mjs "$RUNNER_TEMP/final.mp4"
             echo "delivered"
           fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reply
+          path: ${{ runner.temp }}/reply
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
       - name: burn pieces
         env:
           GH_TOKEN: ${{ github.token }}

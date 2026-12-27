@@ -41,7 +41,8 @@ if (kind === 'render') {
   if (!/^-----BEGIN PUBLIC KEY-----/.test(t.replyKey ?? '')) reject('reply key');
 } else {
   if (!count(t.renderRun, Number.MAX_SAFE_INTEGER)) reject('render run');
-  if (!t.test === !t.uploadUrl) reject('needs either an upload link or test mode');
+  if ([t.test, t.uploadUrl, t.replyKey].filter(Boolean).length !== 1) reject('needs one of an upload link, a reply key or test mode');
+  if (t.replyKey && !/^-----BEGIN PUBLIC KEY-----/.test(t.replyKey)) reject('reply key');
   if (t.uploadUrl) {
     const u = new URL(t.uploadUrl);
     if (u.protocol !== 'https:' || !/(^|\.)googleapis\.com$/.test(u.hostname) || !u.pathname.startsWith('/upload/youtube/')) reject('upload link');
