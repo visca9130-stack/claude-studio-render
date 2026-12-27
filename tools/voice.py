@@ -7,10 +7,11 @@ import numpy as np, soundfile as sf
 mode, D, W = sys.argv[1:4]
 L = json.load(open(f'{D}/lines.json', encoding='utf8'))[:int(sys.argv[4]) if len(sys.argv) > 4 else None]
 if mode == 'speak':
+    V = json.load(open(f'{D}/settings.json'))
     from kokoro_onnx import Kokoro
     k = Kokoro(f'{W}/kokoro.onnx', f'{W}/voices.bin')
     for i, t in enumerate(L):
-        a, sr = k.create(t, voice='am_michael', speed=.88, lang='en-us')
+        a, sr = k.create(t, voice=V['base'], speed=V['speed'], lang='en-us')
         sf.write(f'{W}/k{i:02d}.wav', a, sr)
     sys.exit()
 
