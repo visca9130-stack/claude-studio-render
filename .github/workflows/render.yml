@@ -1,0 +1,99 @@
+name: render
+run-name: render
+on:
+  workflow_dispatch:
+    inputs:
+      ticket: {description: sealed ticket, required: true}
+permissions: {contents: read}
+jobs:
+  open:
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      picture: ${{ steps.ticket.outputs.picture }}
+      sound: ${{ steps.ticket.outputs.sound }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - id: ticket
+        env:
+          TICKET: ${{ inputs.ticket }}
+          PADLOCK_PRIVATE_KEY: ${{ secrets.PADLOCK_PRIVATE_KEY }}
+        run: node tools/open-ticket.mjs render
+  picture:
+    needs: open
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        i: ${{ fromJSON(needs.open.outputs.picture) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: 22, package-manager-cache: false}
+      - name: open ticket
+        env:
+          TICKET: ${{ inputs.ticket }}
+          PADLOCK_PRIVATE_KEY: ${{ secrets.PADLOCK_PRIVATE_KEY }}
+        run: node tools/open-ticket.mjs render
+      - name: read project
+        env:
+          CONTENT_SSH_KEY: ${{ secrets.CONTENT_SSH_KEY }}
+        run: bash tools/get-content.sh
+      - name: install
+        run: bash tools/quiet.sh npm ci --prefix content --no-audit --no-fund
+      - name: render
+        run: bash tools/quiet.sh node tools/render.mjs picture ${{ matrix.i }}
+      - name: lock
+        run: |
+          tar -C "$RUNNER_TEMP/out" -cf "$RUNNER_TEMP/piece.tar" .
+          node tools/padlock.mjs lock "$RUNNER_TEMP/piece.tar" "$RUNNER_TEMP/picture-${{ matrix.i }}.locked"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: picture-${{ matrix.i }}
+          path: ${{ runner.temp }}/picture-${{ matrix.i }}.locked
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  sound:
+    needs: open
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        i: ${{ fromJSON(needs.open.outputs.sound) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: 22, package-manager-cache: false}
+      - name: open ticket
+        env:
+          TICKET: ${{ inputs.ticket }}
+          PADLOCK_PRIVATE_KEY: ${{ secrets.PADLOCK_PRIVATE_KEY }}
+        run: node tools/open-ticket.mjs render
+      - name: read project
+        env:
+          CONTENT_SSH_KEY: ${{ secrets.CONTENT_SSH_KEY }}
+        run: bash tools/get-content.sh
+      - name: install
+        run: bash tools/quiet.sh npm ci --prefix content --no-audit --no-fund
+      - name: render
+        run: bash tools/quiet.sh node tools/render.mjs sound ${{ matrix.i }}
+      - name: lock
+        run: |
+          tar -C "$RUNNER_TEMP/out" -cf "$RUNNER_TEMP/piece.tar" .
+          node tools/padlock.mjs lock "$RUNNER_TEMP/piece.tar" "$RUNNER_TEMP/sound-${{ matrix.i }}.locked"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sound-${{ matrix.i }}
+          path: ${{ runner.temp }}/sound-${{ matrix.i }}.locked
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error

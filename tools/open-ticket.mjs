@@ -1,0 +1,44 @@
+// Opens the sealed ticket into $RUNNER_TEMP/ticket.json and hides its private values from the log.
+import fs from 'node:fs';
+import path from 'node:path';
+import {unlock} from './padlock.mjs';
+
+const T = process.env.RUNNER_TEMP;
+const kind = process.argv[2];
+const sealed = path.join(T, 'ticket.locked');
+const out = path.join(T, 'ticket.json');
+fs.writeFileSync(sealed, Buffer.from(process.env.TICKET, 'base64'));
+let t;
+try {
+  await unlock(sealed, out);
+  t = JSON.parse(fs.readFileSync(out, 'utf8'));
+} catch {
+  console.log('ticket rejected: it could not be opened');
+  process.exit(1);
+}
+fs.rmSync(sealed);
+for (const v of [t.repo, t.repo?.split('/')[1], t.episode, t.uploadUrl, t.channelId]) if (v) console.log(`::add-mask::${v}`);
+
+const reject = (why) => { console.log(`ticket rejected: ${why}`); process.exit(1); };
+const count = (v, max) => Number.isInteger(v) && v >= 1 && v <= max;
+if (t.kind !== kind) reject('wrong kind');
+if (kind === 'render') {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(t.repo ?? '') || !/^[\w-]+$/.test(t.episode ?? '')) reject('repo or episode');
+  t.ref ??= 'main';
+  if (!/^[\w][\w./-]*$/.test(t.ref)) reject('ref');
+  t.picture ??= 12;
+  t.sound ??= 8;
+  if (!count(t.picture, 12) || !count(t.sound, 8)) reject('machine counts');
+  const list = (n) => JSON.stringify([...Array(n).keys()]);
+  fs.appendFileSync(process.env.GITHUB_OUTPUT, `picture=${list(t.picture)}\nsound=${list(t.sound)}\n`);
+} else {
+  if (!count(t.renderRun, Number.MAX_SAFE_INTEGER)) reject('render run');
+  if (!t.test === !t.uploadUrl) reject('needs either an upload link or test mode');
+  if (t.uploadUrl) {
+    const u = new URL(t.uploadUrl);
+    if (u.protocol !== 'https:' || !/(^|\.)googleapis\.com$/.test(u.hostname) || !u.pathname.startsWith('/upload/youtube/')) reject('upload link');
+    if (!t.channelId) reject('channel');
+  }
+}
+fs.writeFileSync(out, JSON.stringify(t));
+console.log('ticket opened');

@@ -1,0 +1,6 @@
+*.json
+*.mp4
+*.wav
+*.locked
+node_modules/
+content/
