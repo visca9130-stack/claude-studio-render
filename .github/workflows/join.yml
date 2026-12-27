@@ -5,42 +5,45 @@ on:
     inputs:
       ticket: {description: sealed ticket, required: true}
 permissions: {contents: read, actions: write}
+env: {DO_NOT_TRACK: '1', HYPERFRAMES_NO_TELEMETRY: '1'}
 jobs:
   join:
     if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
+      - uses: ./.github/actions/setup
       - name: open ticket
         env:
           TICKET: ${{ inputs.ticket }}
           PADLOCK_PRIVATE_KEY: ${{ secrets.PADLOCK_PRIVATE_KEY }}
         run: node tools/open-ticket.mjs join
-      - name: install ffmpeg
-        run: sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg > /dev/null
       - name: unlock pieces
         env:
           GH_TOKEN: ${{ github.token }}
           PADLOCK_PRIVATE_KEY: ${{ secrets.PADLOCK_PRIVATE_KEY }}
         run: |
-          set -euo pipefail
-          P="$RUNNER_TEMP/pieces"; mkdir -p "$P"
+          set -euo pipefail; P="$RUNNER_TEMP/pieces"; mkdir -p "$P" "$RUNNER_TEMP/plan"
           gh run download "$(jq -r .renderRun "$RUNNER_TEMP/ticket.json")" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/locked"
           find "$RUNNER_TEMP/locked" -name '*.locked' | while read -r f; do
-            d="$P/$(basename "$f" .locked)"; mkdir "$d"
-            node tools/padlock.mjs unlock "$f" "$d.tar"; rm "$f"
-            tar -C "$d" -xf "$d.tar"; rm "$d.tar"
+            node tools/padlock.mjs unlock "$f" "$P/$(basename "$f" .locked)"; rm "$f"
           done
+          tar -C "$RUNNER_TEMP/plan" -xf "$P/plan"; rm "$P/plan"
       - name: join and check
-        run: bash tools/quiet.sh node tools/join.mjs "$RUNNER_TEMP/pieces"
+        run: bash tools/quiet.sh node engine/render.mjs join "$RUNNER_TEMP/pieces"
+      - name: OpenMontage final review
+        run: bash tools/quiet.sh "$RUNNER_TEMP/venv/bin/python" tools/openmontage.py review "$RUNNER_TEMP/final.mp4"
       - name: deliver
         run: |
+          set -euo pipefail
           if [ "$(jq -r '.test // false' "$RUNNER_TEMP/ticket.json")" = true ]; then
             echo "test: joined and checked, nothing sent"
+            if [ "$(jq -r '.debug // false' "$RUNNER_TEMP/ticket.json")" = true ]; then cat "$RUNNER_TEMP/facts.json"; fi
           else
-            bash tools/quiet.sh node tools/upload.mjs "$RUNNER_TEMP/pieces/final.mp4" && echo "delivered"
+            bash tools/quiet.sh node tools/upload.mjs "$RUNNER_TEMP/final.mp4"
+            echo "delivered"
           fi
       - name: burn pieces
         env:

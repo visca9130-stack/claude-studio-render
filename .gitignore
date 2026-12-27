@@ -1,6 +1,8 @@
-*.json
 *.mp4
 *.wav
 *.locked
+ticket*.json
+__pycache__/
 node_modules/
 content/
+openmontage/

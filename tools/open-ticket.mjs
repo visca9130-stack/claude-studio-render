@@ -26,11 +26,11 @@ if (kind === 'render') {
   if (!/^[\w.-]+\/[\w.-]+$/.test(t.repo ?? '') || !/^[\w-]+$/.test(t.episode ?? '')) reject('repo or episode');
   t.ref ??= 'main';
   if (!/^[\w][\w./-]*$/.test(t.ref)) reject('ref');
-  t.picture ??= 12;
-  t.sound ??= 8;
-  if (!count(t.picture, 12) || !count(t.sound, 8)) reject('machine counts');
-  const list = (n) => JSON.stringify([...Array(n).keys()]);
-  fs.appendFileSync(process.env.GITHUB_OUTPUT, `picture=${list(t.picture)}\nsound=${list(t.sound)}\n`);
+  t.machines ??= 19;
+  t.resolution ??= '4k';
+  if (!count(t.machines, 20)) reject('machine count');
+  if (!['4k', 'native'].includes(t.resolution)) reject('resolution');
+  if (!['draft', 'standard', 'high', undefined].includes(t.quality)) reject('quality');
 } else {
   if (!count(t.renderRun, Number.MAX_SAFE_INTEGER)) reject('render run');
   if (!t.test === !t.uploadUrl) reject('needs either an upload link or test mode');

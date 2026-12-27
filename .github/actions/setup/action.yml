@@ -1,0 +1,21 @@
+name: setup
+description: Installs the pinned render tools. Runs before any ticket is opened.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with: {node-version: 22, package-manager-cache: false}
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: calesthio/OpenMontage
+        ref: 4daa0566053be270ee6109dee0b0c940bcce7301
+        path: openmontage
+        persist-credentials: false
+    - shell: bash
+      run: |
+        (sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg > /dev/null) & A=$!
+        (cd engine && npm ci --no-audit --no-fund --loglevel=error && npx hyperframes browser ensure > /dev/null) & B=$!
+        python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" -q install -r openmontage/requirements.txt
+        wait $A; wait $B
+        ffmpeg -version | head -1
+      env: {PUPPETEER_SKIP_DOWNLOAD: 'true'}

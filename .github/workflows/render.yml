@@ -4,37 +4,19 @@ on:
   workflow_dispatch:
     inputs:
       ticket: {description: sealed ticket, required: true}
-permissions: {contents: read}
+permissions: {contents: read, actions: read}
+env: {DO_NOT_TRACK: '1', HYPERFRAMES_NO_TELEMETRY: '1'}
 jobs:
-  open:
+  plan:
     if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 120
     outputs:
-      picture: ${{ steps.ticket.outputs.picture }}
-      sound: ${{ steps.ticket.outputs.sound }}
+      chunks: ${{ steps.plan.outputs.chunks }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - id: ticket
-        env:
-          TICKET: ${{ inputs.ticket }}
-          PADLOCK_PRIVATE_KEY: ${{ secrets.PADLOCK_PRIVATE_KEY }}
-        run: node tools/open-ticket.mjs render
-  picture:
-    needs: open
-    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
-    runs-on: ubuntu-latest
-    timeout-minutes: 330
-    strategy:
-      fail-fast: false
-      matrix:
-        i: ${{ fromJSON(needs.open.outputs.picture) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: 22, package-manager-cache: false}
+      - uses: ./.github/actions/setup
       - name: open ticket
         env:
           TICKET: ${{ inputs.ticket }}
@@ -44,56 +26,56 @@ jobs:
         env:
           CONTENT_SSH_KEY: ${{ secrets.CONTENT_SSH_KEY }}
         run: bash tools/get-content.sh
-      - name: install
-        run: bash tools/quiet.sh npm ci --prefix content --no-audit --no-fund
-      - name: render
-        run: bash tools/quiet.sh node tools/render.mjs picture ${{ matrix.i }}
+      - name: build and check with OpenMontage
+        run: bash tools/quiet.sh "$RUNNER_TEMP/venv/bin/python" tools/openmontage.py prepare "$(jq -r .episode "$RUNNER_TEMP/ticket.json")"
+      - id: plan
+        name: split into chunks
+        run: bash tools/quiet.sh node engine/render.mjs plan
       - name: lock
         run: |
-          tar -C "$RUNNER_TEMP/out" -cf "$RUNNER_TEMP/piece.tar" .
-          node tools/padlock.mjs lock "$RUNNER_TEMP/piece.tar" "$RUNNER_TEMP/picture-${{ matrix.i }}.locked"
+          tar -C "$RUNNER_TEMP/plan" -cf "$RUNNER_TEMP/plan.tar" .
+          node tools/padlock.mjs lock "$RUNNER_TEMP/plan.tar" "$RUNNER_TEMP/plan.locked"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: picture-${{ matrix.i }}
-          path: ${{ runner.temp }}/picture-${{ matrix.i }}.locked
+          name: plan
+          path: ${{ runner.temp }}/plan.locked
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
-  sound:
-    needs: open
+  chunk:
+    needs: plan
     if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 330
     strategy:
       fail-fast: false
       matrix:
-        i: ${{ fromJSON(needs.open.outputs.sound) }}
+        i: ${{ fromJSON(needs.plan.outputs.chunks) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: 22, package-manager-cache: false}
+      - uses: ./.github/actions/setup
       - name: open ticket
         env:
           TICKET: ${{ inputs.ticket }}
           PADLOCK_PRIVATE_KEY: ${{ secrets.PADLOCK_PRIVATE_KEY }}
         run: node tools/open-ticket.mjs render
-      - name: read project
+      - name: unlock plan
         env:
-          CONTENT_SSH_KEY: ${{ secrets.CONTENT_SSH_KEY }}
-        run: bash tools/get-content.sh
-      - name: install
-        run: bash tools/quiet.sh npm ci --prefix content --no-audit --no-fund
-      - name: render
-        run: bash tools/quiet.sh node tools/render.mjs sound ${{ matrix.i }}
-      - name: lock
+          GH_TOKEN: ${{ github.token }}
+          PADLOCK_PRIVATE_KEY: ${{ secrets.PADLOCK_PRIVATE_KEY }}
         run: |
-          tar -C "$RUNNER_TEMP/out" -cf "$RUNNER_TEMP/piece.tar" .
-          node tools/padlock.mjs lock "$RUNNER_TEMP/piece.tar" "$RUNNER_TEMP/sound-${{ matrix.i }}.locked"
+          set -euo pipefail; cd "$RUNNER_TEMP"; mkdir plan
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n plan -D .
+          node "$GITHUB_WORKSPACE/tools/padlock.mjs" unlock plan.locked plan.tar && tar -C plan -xf plan.tar && rm plan.locked plan.tar
+      - name: render
+        run: bash tools/quiet.sh node engine/render.mjs chunk ${{ matrix.i }}
+      - name: lock
+        run: node tools/padlock.mjs lock "$RUNNER_TEMP/chunk.mp4" "$RUNNER_TEMP/chunk-${{ matrix.i }}.locked"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sound-${{ matrix.i }}
-          path: ${{ runner.temp }}/sound-${{ matrix.i }}.locked
+          name: chunk-${{ matrix.i }}
+          path: ${{ runner.temp }}/chunk-${{ matrix.i }}.locked
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
