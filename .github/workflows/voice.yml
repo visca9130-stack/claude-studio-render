@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix: {style: [blend, clone]}
+      matrix: {part: [0, 1, 2, 3, 4]}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
@@ -22,18 +22,18 @@ jobs:
           PADLOCK_PRIVATE_KEY: ${{ secrets.PADLOCK_PRIVATE_KEY }}
         run: node tools/open-ticket.mjs voice
       - name: set up
-        run: command -v ffmpeg >/dev/null || { sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null; }; bash tools/quiet.sh bash tools/voice.sh setup ${{ matrix.style }}
+        run: command -v ffmpeg >/dev/null || { sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null; }; bash tools/quiet.sh bash tools/voice.sh setup
       - name: read project
         env:
           CONTENT_SSH_KEY: ${{ secrets.CONTENT_SSH_KEY }}
         run: bash tools/get-content.sh
       - name: speak
-        run: bash tools/quiet.sh bash tools/voice.sh run ${{ matrix.style }}
+        run: bash tools/quiet.sh bash tools/voice.sh run ${{ matrix.part }} 5
       - name: lock
         run: node tools/lock-reply.mjs "$RUNNER_TEMP/voice.tar" "$RUNNER_TEMP/voice.locked"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: voice-${{ matrix.style }}
+          name: voice-${{ matrix.part }}
           path: ${{ runner.temp }}/voice.locked
           retention-days: 1
           compression-level: 0

@@ -36,6 +36,8 @@ if (kind === 'render') {
   t.ref ??= 'main';
   if (!/^[\w][\w./-]*$/.test(t.ref)) reject('ref');
   if (t.first !== undefined && !count(t.first, 200)) reject('line count');
+  if (t.from !== undefined && t.from !== 0 && !count(t.from, 200)) reject('first line');
+  if (!['clone', 'blend', undefined].includes(t.style)) reject('style');
   if (!/^-----BEGIN PUBLIC KEY-----/.test(t.replyKey ?? '')) reject('reply key');
 } else {
   if (!count(t.renderRun, Number.MAX_SAFE_INTEGER)) reject('render run');

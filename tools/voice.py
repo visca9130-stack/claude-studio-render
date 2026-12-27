@@ -1,16 +1,17 @@
-"""voice.py speak|blend|clone <voice_dir> <work_dir> [first n lines]
+"""voice.py speak|blend|clone <voice_dir> <work_dir> <from line> <to line> [part] [parts]
 speak: Kokoro reads every line. blend: those readings take on the sample's voice.
 clone: Chatterbox reads the lines in the sample's voice, three takes each; the clearest is kept."""
 import difflib, json, re, sys
 import numpy as np, soundfile as sf
 
 mode, D, W = sys.argv[1:4]
-L = json.load(open(f'{D}/lines.json', encoding='utf8'))[:int(sys.argv[4]) if len(sys.argv) > 4 else None]
+A, B, P, N = (int(x) for x in (sys.argv[4:] + ['0', '1'])[:4])
+L = [(i, t) for i, t in enumerate(json.load(open(f'{D}/lines.json', encoding='utf8'))) if A <= i < B][P::N]
 if mode == 'speak':
     V = json.load(open(f'{D}/settings.json'))
     from kokoro_onnx import Kokoro
     k = Kokoro(f'{W}/kokoro.onnx', f'{W}/voices.bin')
-    for i, t in enumerate(L):
+    for i, t in L:
         a, sr = k.create(t, voice=V['base'], speed=V['speed'], lang='en-us')
         sf.write(f'{W}/k{i:02d}.wav', a, sr)
     sys.exit()
@@ -30,11 +31,11 @@ if mode == 'blend':
 else:
     from chatterbox.tts import ChatterboxTTS
     m = ChatterboxTTS.from_pretrained(device='cpu'); m.prepare_conditionals(REF, exaggeration=.5); ve = m.ve
-    takes, make = 3, lambda i, k: m.generate(L[i], exaggeration=.5, cfg_weight=.4, temperature=(.6, .7, .8)[k])
+    takes, make = 3, lambda i, k: m.generate(dict(L)[i], exaggeration=.5, cfg_weight=.4, temperature=(.6, .7, .8)[k])
 norm = lambda s: re.sub('[^a-z ]', '', s.lower()).split()
 emb = lambda a: ve.embeds_from_wavs([a], sample_rate=16000).mean(axis=0)
 r = emb(librosa.load(REF, sr=16000)[0]); report, parts = [], []
-for i, t in enumerate(L):
+for i, t in L:
     best = None
     for k in range(takes):
         torch.manual_seed(100 * i + k)
