@@ -17,7 +17,7 @@ try {
   process.exit(1);
 }
 fs.rmSync(sealed);
-for (const v of [t.repo, t.repo?.split('/')[1], t.episode, t.uploadUrl, t.channelId]) if (v) console.log(`::add-mask::${v}`);
+for (const v of [t.repo, t.repo?.split('/')[1], t.episode, t.uploadUrl, t.reviewUrl, t.channelId]) if (v) console.log(`::add-mask::${v}`);
 
 const reject = (why) => { console.log(`ticket rejected: ${why}`); process.exit(1); };
 const count = (v, max) => Number.isInteger(v) && v >= 1 && v <= max;
@@ -41,8 +41,12 @@ if (kind === 'render') {
   if (!/^-----BEGIN PUBLIC KEY-----/.test(t.replyKey ?? '')) reject('reply key');
 } else {
   if (!count(t.renderRun, Number.MAX_SAFE_INTEGER)) reject('render run');
-  if ([t.test, t.uploadUrl, t.replyKey].filter(Boolean).length !== 1) reject('needs one of an upload link, a reply key or test mode');
-  if (t.replyKey && !/^-----BEGIN PUBLIC KEY-----/.test(t.replyKey)) reject('reply key');
+  if ([t.test, t.uploadUrl, t.reviewUrl].filter(Boolean).length !== 1) reject('needs one of an upload link, a review link or test mode');
+  if (t.reviewUrl) {
+    const u = new URL(t.reviewUrl);
+    if (u.protocol !== 'https:' || u.hostname !== 'storage.googleapis.com') reject('review link');
+    if (!count(t.reviewSize, 299e6) || typeof t.reviewHeaders !== 'object') reject('review size or headers');
+  }
   if (t.uploadUrl) {
     const u = new URL(t.uploadUrl);
     if (u.protocol !== 'https:' || !/(^|\.)googleapis\.com$/.test(u.hostname) || !u.pathname.startsWith('/upload/youtube/')) reject('upload link');

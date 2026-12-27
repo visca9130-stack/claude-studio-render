@@ -26,6 +26,8 @@ jobs:
         env:
           CONTENT_SSH_KEY: ${{ secrets.CONTENT_SSH_KEY }}
         run: bash tools/get-content.sh
+      - name: build sound, captions and film
+        run: bash tools/quiet.sh bash tools/episode.sh
       - name: build and check with OpenMontage
         run: bash tools/quiet.sh "$RUNNER_TEMP/venv/bin/python" tools/openmontage.py prepare "$(jq -r .episode "$RUNNER_TEMP/ticket.json")"
       - id: plan
