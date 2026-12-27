@@ -10,6 +10,17 @@ head.writeUInt32BE(spare, 0);
 head.write('free', 4, 'latin1');
 fs.appendFileSync(file, head);
 fs.truncateSync(file, t.reviewSize);
-const args = ['-sS', '--fail', '--retry', '4', '--max-time', '1500', '-X', 'PUT', '-T', file];
-for (const [k, v] of Object.entries(t.reviewHeaders)) args.push('-H', `${k}: ${v}`);
-execFileSync('curl', [...args, t.reviewUrl], {stdio: 'pipe'});
+// Google's resumable upload: open a session, then send the whole file, again from the start if it breaks.
+const curl = (...a) => execFileSync('curl', ['-sS', '--fail', '--connect-timeout', '30', ...a], {encoding: 'utf8', stdio: 'pipe'});
+let error;
+for (let n = 0; n < 4; n++) {
+  try {
+    const answer = curl('-m', '60', '-o', '/dev/null', '-D', '-', '-X', 'POST', '-H', 'x-goog-resumable: start', '-H', 'x-upload-content-type: video/mp4',
+      '-H', `x-upload-content-length: ${t.reviewSize}`, '-H', 'Content-Length: 0', t.reviewUrl);
+    const session = /^location:\s*(\S+)/im.exec(answer)?.[1];
+    if (!session) throw new Error('no upload session');
+    curl('-m', '900', '-o', '/dev/null', '-T', file, session);
+    process.exit(0);
+  } catch (e) { error = e; }
+}
+throw error;

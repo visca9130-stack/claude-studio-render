@@ -45,7 +45,7 @@ if (kind === 'render') {
   if (t.reviewUrl) {
     const u = new URL(t.reviewUrl);
     if (u.protocol !== 'https:' || u.hostname !== 'storage.googleapis.com') reject('review link');
-    if (!count(t.reviewSize, 299e6) || typeof t.reviewHeaders !== 'object') reject('review size or headers');
+    if (!count(t.reviewSize, 299e6)) reject('review size');
   }
   if (t.uploadUrl) {
     const u = new URL(t.uploadUrl);
