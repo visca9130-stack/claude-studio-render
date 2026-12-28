@@ -26,6 +26,11 @@ jobs:
         env:
           CONTENT_SSH_KEY: ${{ secrets.CONTENT_SSH_KEY }}
         run: bash tools/get-content.sh
+      - name: collect recordings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PADLOCK_PRIVATE_KEY: ${{ secrets.PADLOCK_PRIVATE_KEY }}
+        run: bash tools/quiet.sh bash tools/takes.sh
       - name: build sound, captions and film
         run: bash tools/quiet.sh bash tools/episode.sh
       - name: build and check with OpenMontage

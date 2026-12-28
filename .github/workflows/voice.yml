@@ -30,7 +30,9 @@ jobs:
       - name: speak
         run: bash tools/quiet.sh bash tools/voice.sh run ${{ matrix.part }} 5
       - name: lock
-        run: node tools/lock-reply.mjs "$RUNNER_TEMP/voice.tar" "$RUNNER_TEMP/voice.locked"
+        run: |
+          jq -r '.[] | select(.kept != null) | "line \(.line): words \(.words), voice match \(.match), \(.seconds)s"' "$RUNNER_TEMP"/voice/out/*.json
+          if jq -e .replyKey "$RUNNER_TEMP/ticket.json" >/dev/null; then node tools/lock-reply.mjs "$RUNNER_TEMP/voice.tar" "$RUNNER_TEMP/voice.locked"; else node tools/padlock.mjs lock "$RUNNER_TEMP/voice.tar" "$RUNNER_TEMP/voice.locked"; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: voice-${{ matrix.part }}

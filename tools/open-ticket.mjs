@@ -29,6 +29,7 @@ if (kind === 'render') {
   t.machines ??= 19;
   t.resolution ??= '4k';
   if (!count(t.machines, 20)) reject('machine count');
+  if (t.voiceRun !== undefined && !count(t.voiceRun, Number.MAX_SAFE_INTEGER)) reject('voice run');
   if (!['4k', 'native'].includes(t.resolution)) reject('resolution');
   if (!['draft', 'standard', 'high', undefined].includes(t.quality)) reject('quality');
 } else if (kind === 'voice') {
@@ -38,7 +39,7 @@ if (kind === 'render') {
   if (t.first !== undefined && !count(t.first, 200)) reject('line count');
   if (t.from !== undefined && t.from !== 0 && !count(t.from, 200)) reject('first line');
   if (!['clone', 'blend', undefined].includes(t.style)) reject('style');
-  if (!/^-----BEGIN PUBLIC KEY-----/.test(t.replyKey ?? '')) reject('reply key');
+  if (t.replyKey && !/^-----BEGIN PUBLIC KEY-----/.test(t.replyKey)) reject('reply key');
 } else if (kind === 'preview') {
   for (const link of [t.sourceUrl, t.reviewUrl]) {
     const u = new URL(link);

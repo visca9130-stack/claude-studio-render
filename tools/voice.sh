@@ -14,7 +14,8 @@ if [ "$1" = setup ]; then
   fi
   wait $a
 else
-  ffmpeg -v error -i "$D/ref.mp3" -af highpass=f=70,loudnorm=I=-20:TP=-2 -ac 1 -ar 24000 "$W/ref.wav"
+  R="$D/ref.mp3"; [ -f "$R" ] || R=content/brand/lucien-vale/voice-ref.mp3
+  ffmpeg -v error -i "$R" -af highpass=f=70,loudnorm=I=-20:TP=-2 -ac 1 -ar 24000 "$W/ref.wav"
   if [ "$K" = blend ]; then "$W/k/bin/python" tools/voice.py speak "$D" "$W" "$A" "$B" "$2" "$3"; fi
   "$W/c/bin/python" tools/voice.py "$K" "$D" "$W" "$A" "$B" "$2" "$3"
   tar -C "$W/out" -cf "$RUNNER_TEMP/voice.tar" .
