@@ -1,0 +1,29 @@
+# Makes a light copy of a finished video for slow connections, and sends it to a one-time link.
+name: preview
+run-name: preview
+on:
+  workflow_dispatch:
+    inputs:
+      ticket: {description: sealed ticket, required: true}
+permissions: {contents: read}
+jobs:
+  preview:
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - run: command -v ffmpeg >/dev/null || { sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null; }
+      - name: open ticket
+        env:
+          TICKET: ${{ inputs.ticket }}
+          PADLOCK_PRIVATE_KEY: ${{ secrets.PADLOCK_PRIVATE_KEY }}
+        run: node tools/open-ticket.mjs preview
+      - name: make and send
+        run: |
+          cd "$RUNNER_TEMP"
+          bash "$GITHUB_WORKSPACE/tools/quiet.sh" curl -sS --fail --retry 4 -o full.mp4 "$(jq -r .sourceUrl ticket.json)"
+          bash "$GITHUB_WORKSPACE/tools/quiet.sh" ffmpeg -v error -y -i full.mp4 -vf scale=540:-2:flags=lanczos -c:v libx264 -preset slow -crf 29 -maxrate 380k -bufsize 1200k -g 60 -c:a aac -b:a 72k -movflags +faststart light.mp4
+          bash "$GITHUB_WORKSPACE/tools/quiet.sh" node "$GITHUB_WORKSPACE/tools/send.mjs" light.mp4
+          echo "light copy sent"

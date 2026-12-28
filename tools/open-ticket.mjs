@@ -17,7 +17,7 @@ try {
   process.exit(1);
 }
 fs.rmSync(sealed);
-for (const v of [t.repo, t.repo?.split('/')[1], t.episode, t.uploadUrl, t.reviewUrl, t.channelId]) if (v) console.log(`::add-mask::${v}`);
+for (const v of [t.repo, t.repo?.split('/')[1], t.episode, t.uploadUrl, t.reviewUrl, t.sourceUrl, t.channelId]) if (v) console.log(`::add-mask::${v}`);
 
 const reject = (why) => { console.log(`ticket rejected: ${why}`); process.exit(1); };
 const count = (v, max) => Number.isInteger(v) && v >= 1 && v <= max;
@@ -39,6 +39,12 @@ if (kind === 'render') {
   if (t.from !== undefined && t.from !== 0 && !count(t.from, 200)) reject('first line');
   if (!['clone', 'blend', undefined].includes(t.style)) reject('style');
   if (!/^-----BEGIN PUBLIC KEY-----/.test(t.replyKey ?? '')) reject('reply key');
+} else if (kind === 'preview') {
+  for (const link of [t.sourceUrl, t.reviewUrl]) {
+    const u = new URL(link);
+    if (u.protocol !== 'https:' || u.hostname !== 'storage.googleapis.com') reject('link');
+  }
+  if (!count(t.reviewSize, 299e6)) reject('review size');
 } else {
   if (!count(t.renderRun, Number.MAX_SAFE_INTEGER)) reject('render run');
   if ([t.test, t.uploadUrl, t.reviewUrl].filter(Boolean).length !== 1) reject('needs one of an upload link, a review link or test mode');
