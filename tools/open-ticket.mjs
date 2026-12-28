@@ -20,6 +20,7 @@ fs.rmSync(sealed);
 for (const v of [t.repo, t.repo?.split('/')[1], t.episode, t.uploadUrl, t.reviewUrl, t.sourceUrl, t.channelId]) if (v) console.log(`::add-mask::${v}`);
 
 const reject = (why) => { console.log(`ticket rejected: ${why}`); process.exit(1); };
+if (t.replyKey && !/^-----BEGIN PUBLIC KEY-----/.test(t.replyKey)) reject('reply key');
 const count = (v, max) => Number.isInteger(v) && v >= 1 && v <= max;
 if (t.kind !== kind) reject('wrong kind');
 if (kind === 'render') {
@@ -39,7 +40,6 @@ if (kind === 'render') {
   if (t.first !== undefined && !count(t.first, 200)) reject('line count');
   if (t.from !== undefined && t.from !== 0 && !count(t.from, 200)) reject('first line');
   if (!['clone', 'blend', undefined].includes(t.style)) reject('style');
-  if (t.replyKey && !/^-----BEGIN PUBLIC KEY-----/.test(t.replyKey)) reject('reply key');
 } else if (kind === 'preview') {
   for (const link of [t.sourceUrl, t.reviewUrl]) {
     const u = new URL(link);
