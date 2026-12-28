@@ -42,7 +42,7 @@ jobs:
             echo "test: joined and checked, nothing sent"
             if [ "$(jq -r '.debug // false' "$RUNNER_TEMP/ticket.json")" = true ]; then cat "$RUNNER_TEMP/facts.json"; fi
           elif jq -e .reviewUrl "$RUNNER_TEMP/ticket.json" >/dev/null; then
-            bash tools/quiet.sh ffmpeg -v error -y -i "$RUNNER_TEMP/final.mp4" -c copy -movflags +faststart "$RUNNER_TEMP/review.mp4"
+            bash tools/quiet.sh bash tools/fit.sh "$RUNNER_TEMP/final.mp4" "$RUNNER_TEMP/review.mp4"
             bash tools/quiet.sh node tools/send.mjs "$RUNNER_TEMP/review.mp4"
             echo "sent for review"
           else
