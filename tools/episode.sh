@@ -6,6 +6,6 @@ E="content/projects/$(jq -r .episode "$RUNNER_TEMP/ticket.json")"
 P="$RUNNER_TEMP/venv/bin/python"
 bash tools/films.sh "$E" & F=$!
 "$P" -m pip -q install faster-whisper
-"$P" content/tools/sound.py "$E" "$E/voice/takes"
+"$P" content/tools/sound.py "$E" "$E/voice/takes" | tee "$RUNNER_TEMP/sound.txt"
 wait $F
 "$P" content/tools/picture.py "$E"

@@ -32,7 +32,9 @@ jobs:
           PADLOCK_PRIVATE_KEY: ${{ secrets.PADLOCK_PRIVATE_KEY }}
         run: bash tools/quiet.sh bash tools/takes.sh
       - name: build sound, captions and film
-        run: bash tools/quiet.sh bash tools/episode.sh
+        run: |
+          bash tools/quiet.sh bash tools/episode.sh
+          if [ -f "$RUNNER_TEMP/sound.txt" ]; then grep -oE '^(length.*|[0-9]+ [0-9]+/[0-9]+)' "$RUNNER_TEMP/sound.txt"; fi
       - name: build and check with OpenMontage
         run: bash tools/quiet.sh "$RUNNER_TEMP/venv/bin/python" tools/openmontage.py prepare "$(jq -r .episode "$RUNNER_TEMP/ticket.json")"
       - id: plan
