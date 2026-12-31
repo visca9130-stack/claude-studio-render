@@ -24,6 +24,7 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           bash "$GITHUB_WORKSPACE/tools/quiet.sh" curl -sS --fail --retry 4 -o full.mp4 "$(jq -r .sourceUrl ticket.json)"
-          bash "$GITHUB_WORKSPACE/tools/quiet.sh" ffmpeg -v error -y -i full.mp4 -vf scale=540:-2:flags=lanczos -c:v libx264 -preset slow -crf 29 -maxrate 380k -bufsize 1200k -g 60 -c:a aac -b:a 72k -movflags +faststart light.mp4
+          if [ "$(jq -r '.size // "light"' ticket.json)" = phone ]; then V="scale=1080:1920:flags=lanczos -preset medium -crf 18 -maxrate 8M -bufsize 16M -pix_fmt yuv420p -g 60 -b:a 192k"; else V="scale=540:-2:flags=lanczos -preset slow -crf 29 -maxrate 380k -bufsize 1200k -g 60 -b:a 72k"; fi
+          bash "$GITHUB_WORKSPACE/tools/quiet.sh" ffmpeg -v error -y -i full.mp4 -vf $V -c:v libx264 -c:a aac -movflags +faststart light.mp4
           bash "$GITHUB_WORKSPACE/tools/quiet.sh" node "$GITHUB_WORKSPACE/tools/send.mjs" light.mp4
           echo "light copy sent"

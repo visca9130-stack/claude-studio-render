@@ -46,6 +46,7 @@ if (kind === 'render') {
     if (u.protocol !== 'https:' || u.hostname !== 'storage.googleapis.com') reject('link');
   }
   if (!count(t.reviewSize, 299e6)) reject('review size');
+  if (!['light', 'phone', undefined].includes(t.size)) reject('size');
 } else {
   if (!count(t.renderRun, Number.MAX_SAFE_INTEGER)) reject('render run');
   if ([t.test, t.uploadUrl, t.reviewUrl].filter(Boolean).length !== 1) reject('needs one of an upload link, a review link or test mode');
