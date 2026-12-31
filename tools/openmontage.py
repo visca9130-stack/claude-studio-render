@@ -28,8 +28,20 @@ class PinnedHyperFrames(HyperFramesCompose):
         return subprocess.run([str(cli), *args], cwd=cwd, capture_output=True, text=True, timeout=max(timeout, 1800))
 
 
+def errors(x):
+    if isinstance(x, dict):
+        if x.get("severity") == "error":
+            yield {k: x.get(k) for k in ("code", "message", "time", "selector", "text")}
+        x = x.values()
+    for y in x if not isinstance(x, (str, int, float, type(None))) else ():
+        yield from errors(y)
+
+
 def must(result):
     if not result.success:
+        found = json.dumps(list(errors(result.data))[:20], indent=1, default=str)
+        if found != "[]":
+            sys.exit(f"{result.error}\nerrors only:\n{found}")
         sys.exit(f"{result.error}\n{json.dumps(result.data, indent=1, default=str)[-6000:]}")
     return result
 
