@@ -45,6 +45,12 @@ jobs:
             bash tools/quiet.sh bash tools/fit.sh "$RUNNER_TEMP/final.mp4" "$RUNNER_TEMP/review.mp4"
             bash tools/quiet.sh node tools/send.mjs "$RUNNER_TEMP/review.mp4"
             echo "sent for review"
+            if jq -e .voiceUrl "$RUNNER_TEMP/ticket.json" >/dev/null; then
+              bash tools/quiet.sh bash tools/voice-only.sh "$RUNNER_TEMP/final.mp4" "$RUNNER_TEMP/plan/voice.m4a" "$RUNNER_TEMP/voice-only.mp4"
+              bash tools/quiet.sh bash tools/fit.sh "$RUNNER_TEMP/voice-only.mp4" "$RUNNER_TEMP/voice-review.mp4"
+              bash tools/quiet.sh node tools/send.mjs "$RUNNER_TEMP/voice-review.mp4" voiceUrl
+              echo "voice-only copy sent"
+            fi
           else
             bash tools/quiet.sh node tools/upload.mjs "$RUNNER_TEMP/final.mp4"
             echo "delivered"

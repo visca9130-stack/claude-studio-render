@@ -42,6 +42,8 @@ jobs:
         run: bash tools/quiet.sh node engine/render.mjs plan
       - name: lock
         run: |
+          V="content/projects/$(jq -r .episode "$RUNNER_TEMP/ticket.json")/assets/audio/narration.wav"
+          if [ -f "$V" ]; then bash tools/quiet.sh ffmpeg -v error -y -i "$V" -af 'pan=stereo|c0=0.8*c0|c1=0.8*c0,alimiter=limit=0.84:level=0' -ar 48000 -c:a aac -b:a 192k "$RUNNER_TEMP/plan/voice.m4a"; fi
           tar -C "$RUNNER_TEMP/plan" -cf "$RUNNER_TEMP/plan.tar" .
           node tools/padlock.mjs lock "$RUNNER_TEMP/plan.tar" "$RUNNER_TEMP/plan.locked"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
